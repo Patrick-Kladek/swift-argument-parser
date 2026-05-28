@@ -16,6 +16,7 @@ struct ParsedValues {
   struct Element {
     var key: InputKey
     var value: Any?
+    var declaredDefaultValue: Any? = nil
     /// Where in the input that this came from.
     var inputOrigin: InputOrigin
     fileprivate var shouldClearArrayIfParsed = true
@@ -34,9 +35,19 @@ struct ParsedValues {
 }
 
 extension ParsedValues {
-  mutating func set(_ new: Any?, forKey key: InputKey, inputOrigin: InputOrigin)
+  mutating func set(
+    _ new: Any?,
+    forKey key: InputKey,
+    inputOrigin: InputOrigin,
+    declaredDefaultValue: Any? = nil
+  )
   {
-    set(Element(key: key, value: new, inputOrigin: inputOrigin))
+    set(
+      Element(
+        key: key,
+        value: new,
+        declaredDefaultValue: declaredDefaultValue,
+        inputOrigin: inputOrigin))
   }
 
   mutating func set(_ element: Element) {
@@ -46,6 +57,9 @@ extension ParsedValues {
       // this key.
       var element = element
       element.inputOrigin.formUnion(e.inputOrigin)
+      if element.declaredDefaultValue == nil {
+        element.declaredDefaultValue = e.declaredDefaultValue
+      }
       elements[element.key] = element
     } else {
       elements[element.key] = element

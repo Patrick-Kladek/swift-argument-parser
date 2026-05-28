@@ -997,3 +997,24 @@ extension DefaultsEndToEndTests {
     }
   }
 }
+
+private struct OptionalDeclaredDefault: ParsableArguments {
+  @Option(defaultValue: "fallback")
+  var value: String?
+}
+
+extension DefaultsEndToEndTests {
+  func testOptionalDeclaredDefaultIsProjectedWithoutBeingParsed() {
+    AssertParse(OptionalDeclaredDefault.self, []) { parsed in
+      XCTAssertNil(parsed.value)
+      XCTAssertEqual(parsed.$value.defaultValue ?? nil, "fallback")
+    }
+  }
+
+  func testOptionalDeclaredDefaultIsRetainedAfterParsingAnExplicitValue() {
+    AssertParse(OptionalDeclaredDefault.self, ["--value", "cli"]) { parsed in
+      XCTAssertEqual(parsed.value, "cli")
+      XCTAssertEqual(parsed.$value.defaultValue ?? nil, "fallback")
+    }
+  }
+}

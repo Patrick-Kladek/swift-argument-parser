@@ -51,13 +51,31 @@
 @propertyWrapper
 public struct Option<Value>: Decodable, ParsedWrapper {
   internal var _parsedValue: Parsed<Value>
+  /// A declared fallback value exposed for consumers that resolve values
+  /// outside ArgumentParser, without making it the parsed command-line value.
+  public var defaultValue: Value?
 
   internal init(_parsedValue: Parsed<Value>) {
     self._parsedValue = _parsedValue
+    self.defaultValue = nil
   }
 
-  public init(from _decoder: Decoder) throws {
-    try self.init(_decoder: _decoder)
+  internal init(_parsedValue: Parsed<Value>, defaultValue: Value?) {
+    self._parsedValue = _parsedValue
+    self.defaultValue = defaultValue
+  }
+
+  public init(from decoder: Decoder) throws {
+    guard let decoder = decoder as? SingleValueDecoder else {
+      throw ParserError.invalidState
+    }
+    guard let value = decoder.parsedElement?.value as? Value else {
+      throw ParserError.noValue(
+        forKey: decoder.parsedElement?.key ?? decoder.key)
+    }
+    self.init(
+      _parsedValue: .value(value),
+      defaultValue: decoder.parsedElement?.declaredDefaultValue as? Value)
   }
 
   /// This initializer works around a quirk of property wrappers, where the
@@ -94,6 +112,9 @@ public struct Option<Value>: Decodable, ParsedWrapper {
       _parsedValue = .value(newValue)
     }
   }
+
+  /// The property-wrapper projection, including declared fallback metadata.
+  public var projectedValue: Self { self }
 }
 
 extension Option: CustomStringConvertible {
@@ -542,6 +563,42 @@ extension Option {
       })
   }
 
+  /// Creates an optional property with a declared fallback exposed through
+  /// ``defaultValue`` and displayed in generated help.
+  ///
+  /// Unlike assigning an optional property's wrapped value, `defaultValue`
+  /// does not populate the parsed option. This allows clients to apply other
+  /// fallback sources before using the declared fallback.
+  public init<T>(
+    name: NameSpecification = .long,
+    parsing parsingStrategy: SingleValueParsingStrategy = .next,
+    help: ArgumentHelp? = nil,
+    completion: CompletionKind? = nil,
+    defaultValue: T
+  ) where T: ExpressibleByArgument, Value == T? {
+    self.init(
+      _parsedValue: .init { key in
+        let arg = ArgumentDefinition(
+          container: Optional<T>.self,
+          key: key,
+          kind: .name(key: key, specification: name),
+          help: .init(
+            help?.abstract ?? "",
+            discussion: help?.discussion,
+            valueName: help?.valueName,
+            visibility: help?.visibility ?? .default,
+            argumentType: T.self
+          ),
+          parsingStrategy: parsingStrategy.base,
+          initial: nil,
+          declaredDefaultValue: defaultValue,
+          completion: completion)
+
+        return ArgumentSet(arg)
+      },
+      defaultValue: defaultValue)
+  }
+
   /// Creates an optional property that reads its value from a labeled option,
   /// with a default value when the flag is provided without a value.
   ///
@@ -635,6 +692,38 @@ extension Option {
           ),
           parsingStrategy: parsingStrategy.base,
           initial: _wrappedValue,
+          completion: completion)
+
+        return ArgumentSet(arg)
+      })
+  }
+
+  /// Creates an optional property with an initial fallback value.
+  ///
+  /// Unlike ``init(name:parsing:help:completion:defaultValue:)``, this
+  /// initializer populates the parsed value when the option is omitted.
+  public init<T>(
+    initialValue: T?,
+    name: NameSpecification = .long,
+    parsing parsingStrategy: SingleValueParsingStrategy = .next,
+    help: ArgumentHelp? = nil,
+    completion: CompletionKind? = nil
+  ) where T: ExpressibleByArgument, Value == T? {
+    self.init(
+      _parsedValue: .init { key in
+        let arg = ArgumentDefinition(
+          container: Optional<T>.self,
+          key: key,
+          kind: .name(key: key, specification: name),
+          help: .init(
+            help?.abstract ?? "",
+            discussion: help?.discussion,
+            valueName: help?.valueName,
+            visibility: help?.visibility ?? .default,
+            argumentType: T.self
+          ),
+          parsingStrategy: parsingStrategy.base,
+          initial: initialValue,
           completion: completion)
 
         return ArgumentSet(arg)
@@ -794,6 +883,39 @@ extension Option {
 
         return ArgumentSet(arg)
       })
+  }
+
+  /// Creates an optional property with a declared fallback exposed through
+  /// ``defaultValue``, parsing with the given closure.
+  ///
+  /// Unlike assigning an optional property's wrapped value, `defaultValue`
+  /// does not populate the parsed option. This allows clients to apply other
+  /// fallback sources before using the declared fallback.
+  @preconcurrency
+  public init<T>(
+    name: NameSpecification = .long,
+    parsing parsingStrategy: SingleValueParsingStrategy = .next,
+    help: ArgumentHelp? = nil,
+    completion: CompletionKind? = nil,
+    defaultValue: T,
+    transform: @Sendable @escaping (String) throws -> T
+  ) where Value == T? {
+    self.init(
+      _parsedValue: .init { key in
+        let arg = ArgumentDefinition(
+          container: Optional<T>.self,
+          key: key,
+          kind: .name(key: key, specification: name),
+          help: help,
+          parsingStrategy: parsingStrategy.base,
+          transform: transform,
+          initial: nil,
+          declaredDefaultValue: defaultValue,
+          completion: completion)
+
+        return ArgumentSet(arg)
+      },
+      defaultValue: defaultValue)
   }
 
   /// Creates an optional property that reads its value from a labeled option,

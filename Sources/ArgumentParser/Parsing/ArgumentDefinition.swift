@@ -261,6 +261,7 @@ extension ArgumentDefinition {
     help: ArgumentHelp?,
     parsingStrategy: ParsingStrategy,
     initial: Container.Initial?,
+    declaredDefaultValue: Container.Initial? = nil,
     completion: CompletionKind?
   ) where Container: ArgumentDefinitionContainerExpressibleByArgument {
     self.init(
@@ -269,7 +270,8 @@ extension ArgumentDefinition {
       kind: kind,
       allValueStrings: Container.Contained.allValueStrings,
       help: help,
-      defaultValueDescription: Container.defaultValueDescription(initial),
+      defaultValueDescription: Container.defaultValueDescription(
+        declaredDefaultValue ?? initial),
       parsingStrategy: parsingStrategy,
       parser: { (key, origin, name, valueString) -> Container.Contained in
         guard let value = Container.Contained(argument: valueString) else {
@@ -279,6 +281,7 @@ extension ArgumentDefinition {
         return value
       },
       initial: initial,
+      declaredDefaultValue: declaredDefaultValue,
       completion: completion ?? Container.Contained.defaultCompletionKind)
   }
 
@@ -290,6 +293,7 @@ extension ArgumentDefinition {
     parsingStrategy: ParsingStrategy,
     transform: @escaping (String) throws -> Container.Contained,
     initial: Container.Initial?,
+    declaredDefaultValue: Container.Initial? = nil,
     completion: CompletionKind?
   ) where Container: ArgumentDefinitionContainer {
     self.init(
@@ -309,6 +313,7 @@ extension ArgumentDefinition {
         }
       },
       initial: initial,
+      declaredDefaultValue: declaredDefaultValue,
       completion: completion)
   }
 
@@ -324,6 +329,7 @@ extension ArgumentDefinition {
       @escaping (InputKey, InputOrigin, Name?, String) throws ->
       Container.Contained,
     initial: Container.Initial?,
+    declaredDefaultValue: Container.Initial? = nil,
     completion: CompletionKind?
   ) where Container: ArgumentDefinitionContainer {
     self.init(
@@ -354,7 +360,11 @@ extension ArgumentDefinition {
         case .named, .positional:
           inputOrigin = origin
         }
-        values.set(initial, forKey: key, inputOrigin: inputOrigin)
+        values.set(
+          initial,
+          forKey: key,
+          inputOrigin: inputOrigin,
+          declaredDefaultValue: declaredDefaultValue)
       })
   }
 }

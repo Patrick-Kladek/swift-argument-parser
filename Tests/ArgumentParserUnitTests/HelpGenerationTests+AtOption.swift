@@ -202,6 +202,11 @@ extension HelpGenerationTests {
       var arg0: A? = nil
     }
 
+    struct OptionalDeclaredDefault: ParsableCommand {
+      @Option(help: "example", defaultValue: A())
+      var arg0: A?
+    }
+
     @available(*, deprecated, message: "Included for test coverage")
     struct OptionalDefault: ParsableCommand {
       @Option(help: "example")
@@ -271,6 +276,19 @@ extension HelpGenerationTests {
 
         OPTIONS:
           --arg0 <arg0>           example (values: A())
+          -h, --help              Show help information.
+
+        """)
+  }
+
+  func testAtOptionEBA_OptionalDeclaredDefault() {
+    AssertHelp(
+      .default, for: AtOptionEBA.OptionalDeclaredDefault.self,
+      equals: """
+        USAGE: optional-declared-default [--arg0 <arg0>]
+
+        OPTIONS:
+          --arg0 <arg0>           example (values: A(); default: A())
           -h, --help              Show help information.
 
         """)
